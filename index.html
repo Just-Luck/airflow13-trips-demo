@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
+  <meta name="theme-color" content="#10151a">
+  <meta name="description" content="Демонстрация расписания служебного транспорта и заявок на поездки.">
+  <title>Поездки · AirFlow13</title>
+  <link rel="stylesheet" href="style.css">
+  <script src="data.js" defer></script>
+  <script src="calendar.js" defer></script>
+  <script src="app.js" defer></script>
+  <script src="request.js" defer></script>
+</head>
+<body>
+  <svg class="icon-library" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+    <symbol id="i-user" viewBox="0 0 24 24"><circle cx="12" cy="8" r="3.5"/><path d="M4.5 20a7.5 7.5 0 0 1 15 0"/></symbol>
+    <symbol id="i-wheel" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="2"/><path d="m3.3 10 6.7 2m4 0 6.7-2M12 14v7"/></symbol>
+    <symbol id="i-back" viewBox="0 0 24 24"><path d="m14 6-6 6 6 6"/></symbol>
+    <symbol id="i-route" viewBox="0 0 24 24"><circle cx="6" cy="6" r="2"/><circle cx="18" cy="18" r="2"/><path d="M8 6h7a3 3 0 0 1 0 6H9a3 3 0 0 0 0 6h7"/></symbol>
+    <symbol id="i-grid" viewBox="0 0 24 24"><rect x="3.5" y="3.5" width="7" height="7" rx="1"/><rect x="13.5" y="3.5" width="7" height="7" rx="1"/><rect x="3.5" y="13.5" width="7" height="7" rx="1"/><rect x="13.5" y="13.5" width="7" height="7" rx="1"/></symbol>
+    <symbol id="i-trips" viewBox="0 0 24 24"><rect x="5" y="5" width="14" height="16" rx="2"/><path d="M9 5V3h6v2M9 10h6m-6 4h6m-6 4h4"/></symbol>
+    <symbol id="i-car" viewBox="0 0 24 24"><path d="m5 10 2-5h10l2 5M3 16v-4l2-2h14l2 2v4H3Zm2 0v3m14-3v3M7 13h1m8 0h1"/></symbol>
+    <symbol id="i-calendar" viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="15" rx="2"/><path d="M7.5 3v4m9-4v4m-13 3h17m-12 5h2m3 0h2"/></symbol>
+    <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><path d="m5 12 4 4L19 6"/></symbol>
+    <symbol id="i-close" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></symbol>
+    <symbol id="i-alert" viewBox="0 0 24 24"><path d="M12 4 3 20h18L12 4Zm0 6v4m0 3h.01"/></symbol>
+    <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 7v5l3 2"/></symbol>
+  </svg>
+
+  <div class="prism-wall" aria-hidden="true"></div>
+  <div class="shell">
+    <aside class="rail" aria-label="Навигация и профиль">
+      <div class="nav-panel glass">
+        <div class="brand"><svg class="icon" aria-hidden="true"><use href="#i-route"/></svg><span><strong>Поездки</strong><small>AirFlow13</small></span></div>
+        <nav class="navigation" id="nav" aria-label="Разделы"></nav>
+      </div>
+      <a href="#profile" class="account-card glass" data-page="profile" id="account-card"></a>
+    </aside>
+    <main aria-labelledby="page-title">
+      <h1 class="visually-hidden" id="page-title" tabindex="-1">Главное</h1>
+      <div id="desktop-actions">
+        <div class="actions page-actions" id="actions">
+          <button class="button primary" type="button" data-request="company"><svg class="icon" aria-hidden="true"><use href="#i-plus"/></svg>Запросить машину</button>
+          <button class="button" type="button" data-request="personal"><svg class="icon" aria-hidden="true"><use href="#i-car"/></svg>Еду на своей машине</button>
+        </div>
+      </div>
+      <div id="overview">
+        <div class="overview-grid">
+          <section class="panel glass" aria-labelledby="schedule-title"><h2 id="schedule-title">Расписание машин</h2>
+            <div id="date-home"></div><div id="schedule"></div>
+          </section>
+          <section class="panel glass upcoming" aria-labelledby="upcoming-title"><h2 id="upcoming-title">Ближайшие поездки</h2><div class="trip-list" id="upcoming"></div></section>
+        </div>
+      </div>
+      <section id="fleet" aria-label="Список машин" hidden><div id="fleet-list"></div></section>
+      <section id="car-page" class="panel glass" hidden>
+        <a class="button back" href="#fleet" id="back-to-list"></a>
+        <div class="vehicle-head"><div><h2 id="car-title"></h2><p id="car-meta" class="muted"></p><button class="button primary" id="request-car" data-request="company">Запросить эту машину</button></div><img id="car-art" alt=""></div>
+        <h3>Записанные поездки</h3><div id="date-car"></div><div id="car-slots"></div>
+      </section>
+      <section id="trips" hidden><div id="trip-filter"></div><div id="trip-list"></div></section>
+      <section id="driver" class="panel glass" hidden><div id="driver-identity"></div><div id="date-driver"></div><div id="driver-list"></div></section>
+      <section id="profile" class="panel glass" hidden></section>
+    </main>
+  </div>
+  <div id="mobile-dock" class="glass"><nav class="bottom-nav" id="bottom-nav" aria-label="Разделы на телефоне"></nav></div>
+  <div id="date-tools" class="date-tools">
+    <button class="icon-button" data-shift="-1" aria-label="Предыдущий день">‹</button>
+    <button type="button" class="date-select" id="calendar" aria-haspopup="dialog"><svg class="icon" aria-hidden="true"><use href="#i-calendar"/></svg><span id="schedule-date"></span></button>
+    <button class="icon-button" data-shift="1" aria-label="Следующий день">›</button>
+  </div>
+  <dialog id="dialog" class="dialog" aria-labelledby="dialog-title">
+    <div class="dialog-frame">
+      <header class="dialog-header">
+        <h2 id="dialog-title" tabindex="-1"></h2>
+        <button class="icon-button" id="close-dialog" type="button" aria-label="Закрыть"><svg class="icon" aria-hidden="true"><use href="#i-close"/></svg></button>
+      </header>
+      <div id="dialog-body"></div>
+    </div>
+  </dialog>
+  <dialog id="calendar-dialog" class="dialog calendar-dialog" aria-label="Выбор даты"><div class="dialog-frame" id="month-view"></div></dialog>
+  <dialog id="choice-dialog" class="dialog choice-dialog" aria-labelledby="choice-title">
+    <div class="dialog-frame"><header class="dialog-header"><h2 id="choice-title"></h2>
+      <button class="icon-button" id="cancel-choice" type="button" aria-label="Закрыть выбор"><svg class="icon" aria-hidden="true"><use href="#i-close"/></svg></button>
+    </header><div id="choice-body"></div></div>
+  </dialog>
+</body>
+</html>
