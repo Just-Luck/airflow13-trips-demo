@@ -23,10 +23,6 @@ const carImage = car => `<img class="vehicle-art" src="cars/${car.id}.png" alt="
 const routeStops = trip => `<span class="stops"><span>${escapeText(trip.from)}</span><span>${escapeText(trip.to)}</span></span>`;
 const initials = who => `<span class="avatar">${who?.initials ?? icon("user")}</span>`;
 
-function go(hash) {
-  if (location.hash === "#" + hash) renderPage(true);
-  else location.hash = hash;
-}
 function showDialog(title, body) {
   $("#dialog-title").textContent = title;
   $("#dialog-body").innerHTML = body;
@@ -66,13 +62,7 @@ function renderOverview() {
   }).join("");
   $("#schedule").innerHTML = `<div class="legend"><span><i class="free"></i>Свободно</span><span><i class="busy"></i>Занято</span>${isEmployee() ? '<span><i class="mine"></i>Ваша поездка</span>' : ""}</div>
     <div class="axis" aria-hidden="true">${["00:00","06:00","12:00","18:00","24:00"].map(t=>"<span>"+t+"</span>").join("")}</div>${rows}`;
-  $("#upcoming-title").textContent = isEmployee() ? "Ближайшие поездки" : "Поездки на день";
-  if(isEmployee()) {
-    $("#upcoming").innerHTML = sortedTrips().filter(b=>b.day >= demoDay).slice(0,2).map(tripCard).join("");
-  } else {
-    const next = fleet.flatMap(c=>bookings(selectedDay,c.id)).sort((a,b)=>a.start-b.start).slice(0,2);
-    $("#upcoming").innerHTML = next.map(b=>`<a class="trip-item" href="#overview/${b.car}"><span class="trip-time">${time(b.start)} · ${carById(b.car).name}</span>${routeStops(b)}</a>`).join("") || emptyDay();
-  }
+  $("#upcoming").innerHTML = sortedTrips().filter(b=>b.day >= demoDay).slice(0,2).map(tripCard).join("");
 }
 function emptyDay() { return '<p class="empty">На эту дату поездок пока нет.</p>'; }
 function renderFleet() {
@@ -110,11 +100,6 @@ function tripCard(trip) {
     <small class="trip-date">${shortDate(trip.day)}</small></button>`;
 }
 function renderTrips() {
-  if(!isEmployee()) {
-    $("#trip-filter").innerHTML = "";
-    $("#trip-list").innerHTML = '<div class="panel glass"><p>Войдите, чтобы открыть свои поездки.</p><button class="button primary" data-login>Войти</button></div>';
-    return;
-  }
   $("#trip-filter").innerHTML = `<button class="button" id="trip-day" aria-haspopup="dialog">${icon("calendar")}${tripDay ? shortDate(tripDay) : "Выбрать дату"}</button>
     ${tripDay ? '<button class="button" id="clear-trip-day">Сбросить</button>' : ""}`;
   const filtered = sortedTrips().filter(trip => !tripDay || trip.day === tripDay);
@@ -128,39 +113,97 @@ function setTripDay(day) {
 }
 
 function setRole(next) { role=next; tripDay=null; }
-function loginForm(initial="employee", employeeOnly=false) {
-  return `<form class="login-form"><div class="segments" ${employeeOnly ? "hidden" : ""}>${Object.keys(accounts).map(k=>`<button type="button" data-role="${k}" aria-pressed="${k===initial}">${accounts[k].title}</button>`).join("")}</div>
-    <label class="field">Логин<input name="login" required value="${accounts[initial].login}" autocomplete="off" autocapitalize="none" spellcheck="false"></label><button class="button primary" type="submit">Войти</button></form>`;
-}
-function bindLogin(form,initial,complete) {
-  let choice=initial;
-  const field=form.elements.login;
-  form.querySelectorAll("[data-role]").forEach(b=>b.onclick=()=>{
-    choice=b.dataset.role; field.value=accounts[choice].login; field.setCustomValidity("");
-    form.querySelectorAll("[data-role]").forEach(r=>r.setAttribute("aria-pressed",r===b));
+let scheduleLoaded = false;
+function loadScheduleData() {
+  if (scheduleLoaded) return Promise.resolve();
+  return new Promise((resolve, reject) => {
+    const script = document.createElement("script");
+    script.src = "data.js";
+    script.onload = () => {
+      scheduleLoaded = true;
+      resolve();
+    };
+    script.onerror = () => {
+      script.remove();
+      reject(new Error("Schedule data unavailable"));
+    };
+    document.head.append(script);
   });
-  field.oninput=()=>field.setCustomValidity("");
-  form.onsubmit=e=>{
-    e.preventDefault();
-    if(field.value.trim().toLowerCase() !== accounts[choice].login) { field.setCustomValidity("Логин этого профиля — "+accounts[choice].login); field.reportValidity(); return; }
-    setRole(choice); complete();
-  };
 }
+
+const entryForm = $("#entry-form");
+function prepareLogin(account) {
+  entryForm.elements.role.value = account;
+  entryForm.elements.login.value = accounts[account].login;
+  entryForm.elements.login.setCustomValidity("");
+  $("#entry-error").hidden = true;
+}
+entryForm.addEventListener("change", event => {
+  if (event.target.name === "role") prepareLogin(event.target.value);
+});
+entryForm.elements.login.oninput = () => entryForm.elements.login.setCustomValidity("");
+const enterButton = entryForm.querySelector('[type="submit"]');
+enterButton.disabled = false;
+entryForm.onsubmit = async event => {
+  event.preventDefault();
+  if (enterButton.disabled) return;
+  const account = entryForm.elements.role.value;
+  const field = entryForm.elements.login;
+  if (field.value.trim().toLowerCase() !== accounts[account].login) {
+    field.setCustomValidity("Логин этого профиля — " + accounts[account].login);
+    field.reportValidity();
+    return;
+  }
+  enterButton.disabled = true;
+  entryForm.querySelector("fieldset").disabled = true;
+  field.readOnly = true;
+  $("#entry-error").hidden = true;
+  try {
+    await loadScheduleData();
+  } catch {
+    $("#entry-error").textContent = "Не удалось загрузить расписание. Попробуйте войти ещё раз.";
+    $("#entry-error").hidden = false;
+    return;
+  } finally {
+    enterButton.disabled = false;
+    entryForm.querySelector("fieldset").disabled = false;
+    field.readOnly = false;
+  }
+  setRole(account);
+  renderPage(true);
+};
+
+function signOut(nextAccount = "employee") {
+  setRole(null);
+  selectedDay = demoDay;
+  prepareLogin(nextAccount);
+  history.replaceState(null, "", "#login");
+  renderPage(true);
+}
+
 function renderProfile() {
   const who = accounts[role];
-  if(!who) {
-    $("#profile").innerHTML = '<h2>Вход в профиль</h2>'+loginForm();
-    bindLogin($("#profile form"),"employee",()=>go(role==="driver" ? "driver" : "overview")); return;
-  }
   $("#profile").innerHTML = `<div class="profile-id">${initials(who)}<div><h2>${who.name}</h2><p class="muted">${who.login}</p></div></div>
     <h3>Рабочий режим</h3><div class="segments">${Object.keys(accounts).map(k=>`<button data-switch="${k}" aria-pressed="${k===role}">${accounts[k].title}</button>`).join("")}</div>
     <p class="muted role-hint">${role==="driver" ? "Расписание и маршруты закреплённой машины." : "Заявки на машину и личные поездки."}</p>
     <button class="button" id="sign-out">Выйти из профиля</button>`;
 }
 function renderPage(focus=false) {
+  const guest = !role;
+  $("#entry").hidden = !guest;
+  $(".shell").hidden = guest;
+  $("#mobile-dock").hidden = guest;
+  if (guest) {
+    if (focus) {
+      window.scrollTo(0,0);
+      $("#entry-title").focus({preventScroll:true});
+    }
+    return;
+  }
   const [target,id]=location.hash.slice(1).split("/");
   const allowed=role==="driver" ? ["driver","fleet","profile"] : ["overview","fleet","trips","profile"];
   const page=allowed.includes(target) ? target : allowed[0];
+  if (page !== target) history.replaceState(null, "", "#" + page);
   const car=["overview","fleet"].includes(page) && carById(id);
   const visible=car ? "car-page" : page;
   for(const name of ["overview","fleet","car-page","driver","profile","trips"]) $("#"+name).hidden=name!==visible;
@@ -170,32 +213,30 @@ function renderPage(focus=false) {
   renderNav(page); renderDate();
   if(car) renderCar(car,page);
   else if(page==="overview") renderOverview();
+  else if(page==="fleet") renderFleet();
   else if(page==="driver") renderDriver();
   else if(page==="profile") renderProfile();
   else if(page==="trips") renderTrips();
   if(focus) { window.scrollTo(0,0); $("#page-title").focus({preventScroll:true}); }
 }
-function loginThen(next) {
-  showDialog("Вход сотрудника",loginForm("employee",true));
-  bindLogin($("#dialog form"),"employee",()=>{ renderPage(); if(next) next(); else dialog.close(); });
-}
-
 document.addEventListener("click", event=>{
+  if (!role) return;
   const b=event.target.closest("button"); if(!b) return;
   if(b.dataset.request) {
-    const start=()=>openRequest(b.dataset.request,{car:b.dataset.car||"",day:selectedDay});
-    if(isEmployee()) start(); else loginThen(start);
+    if(isEmployee()) openRequest(b.dataset.request,{car:b.dataset.car||"",day:selectedDay});
   } else if(b.dataset.trip) showTrip(trips.find(t=>t.id===Number(b.dataset.trip)));
-  else if(b.id==="sign-out") { setRole(null); go("overview"); }
-  else if(b.dataset.switch) { setRole(b.dataset.switch); go(role==="driver"?"driver":"overview"); }
-  else if(b.hasAttribute("data-login")) loginThen();
+  else if(b.id==="sign-out") signOut();
+  else if(b.dataset.switch && b.dataset.switch !== role) signOut(b.dataset.switch);
   else if(b.id==="trip-day") chooseDate(tripDay || selectedDay, day => setTripDay(day));
   else if(b.id==="clear-trip-day") setTripDay(null);
   else if(b.id==="calendar") chooseDate(selectedDay,day=>{selectedDay=day;renderPage();});
   else if(b.dataset.shift) { selectedDay=shiftDay(selectedDay,Number(b.dataset.shift)); renderPage(); }
   else if(b.id==="close-dialog") dialog.close();
 });
-window.addEventListener("hashchange",()=>{ if(dialog.open) dialog.close(); renderPage(true); });
+window.addEventListener("hashchange", () => {
+  document.querySelectorAll("dialog[open]").forEach(panel => panel.close());
+  renderPage(true);
+});
 const mobileLayout = matchMedia("(max-width: 720px)");
 function placeActions() {
   const host = mobileLayout.matches ? $("#mobile-dock") : $("#desktop-actions");
@@ -203,5 +244,4 @@ function placeActions() {
 }
 mobileLayout.addEventListener("change", placeActions);
 placeActions();
-renderFleet();
 renderPage();

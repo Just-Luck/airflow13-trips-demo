@@ -6,10 +6,9 @@
   <meta name="theme-color" content="#10151a">
   <meta name="description" content="Демонстрация расписания служебного транспорта и заявок на поездки.">
   <title>Поездки · AirFlow13</title>
-  <link rel="stylesheet" href="style.css">
-  <script src="data.js" defer></script>
+  <link rel="stylesheet" href="style.css?v=entry1">
   <script src="calendar.js" defer></script>
-  <script src="app.js" defer></script>
+  <script src="app.js?v=entry1" defer></script>
   <script src="request.js" defer></script>
 </head>
 <body>
@@ -30,7 +29,24 @@
   </svg>
 
   <div class="prism-wall" aria-hidden="true"></div>
-  <div class="shell">
+  <main id="entry" aria-labelledby="entry-title">
+    <section class="entry-card glass">
+      <div class="entry-brand"><svg class="icon" aria-hidden="true"><use href="#i-route"/></svg><span>AirFlow13</span></div>
+      <h1 id="entry-title" tabindex="-1">Вход в «Поездки»</h1>
+      <form class="login-form" id="entry-form">
+        <fieldset><legend>Войти как</legend>
+          <div class="entry-roles">
+            <label><input type="radio" name="role" value="employee" checked><span><svg class="icon" aria-hidden="true"><use href="#i-user"/></svg>Сотрудник</span></label>
+            <label><input type="radio" name="role" value="driver"><span><svg class="icon" aria-hidden="true"><use href="#i-wheel"/></svg>Водитель</span></label>
+          </div>
+        </fieldset>
+        <label class="field">Логин<input name="login" required value="anna.m" autocomplete="off" autocapitalize="none" spellcheck="false" enterkeyhint="go"></label>
+        <p id="entry-error" role="alert" hidden></p>
+        <button class="button primary" type="submit" disabled>Войти</button>
+      </form>
+    </section>
+  </main>
+  <div class="shell" hidden>
     <aside class="rail" aria-label="Навигация и профиль">
       <div class="nav-panel glass">
         <div class="brand"><svg class="icon" aria-hidden="true"><use href="#i-route"/></svg><span><strong>Поездки</strong><small>AirFlow13</small></span></div>
@@ -49,7 +65,13 @@
       <div id="overview">
         <div class="overview-grid">
           <section class="panel glass" aria-labelledby="schedule-title"><h2 id="schedule-title">Расписание машин</h2>
-            <div id="date-home"></div><div id="schedule"></div>
+            <div id="date-home">
+              <div id="date-tools" class="date-tools">
+              <button class="icon-button" data-shift="-1" aria-label="Предыдущий день">‹</button>
+              <button type="button" class="date-select" id="calendar" aria-haspopup="dialog"><svg class="icon" aria-hidden="true"><use href="#i-calendar"/></svg><span id="schedule-date"></span></button>
+              <button class="icon-button" data-shift="1" aria-label="Следующий день">›</button>
+            </div>
+            </div><div id="schedule"></div>
           </section>
           <section class="panel glass upcoming" aria-labelledby="upcoming-title"><h2 id="upcoming-title">Ближайшие поездки</h2><div class="trip-list" id="upcoming"></div></section>
         </div>
@@ -65,12 +87,7 @@
       <section id="profile" class="panel glass" hidden></section>
     </main>
   </div>
-  <div id="mobile-dock" class="glass"><nav class="bottom-nav" id="bottom-nav" aria-label="Разделы на телефоне"></nav></div>
-  <div id="date-tools" class="date-tools">
-    <button class="icon-button" data-shift="-1" aria-label="Предыдущий день">‹</button>
-    <button type="button" class="date-select" id="calendar" aria-haspopup="dialog"><svg class="icon" aria-hidden="true"><use href="#i-calendar"/></svg><span id="schedule-date"></span></button>
-    <button class="icon-button" data-shift="1" aria-label="Следующий день">›</button>
-  </div>
+  <div id="mobile-dock" class="glass" hidden><nav class="bottom-nav" id="bottom-nav" aria-label="Разделы на телефоне"></nav></div>
   <dialog id="dialog" class="dialog" aria-labelledby="dialog-title">
     <div class="dialog-frame">
       <header class="dialog-header">
